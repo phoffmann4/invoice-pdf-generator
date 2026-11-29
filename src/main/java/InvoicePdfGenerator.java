@@ -45,6 +45,7 @@ public class InvoicePdfGenerator {
 	private static final Path ERRORS = Path.of("error");
 	private static final String INVOICE = "Invoice__r.";
 	private static final String ACCOUNT = INVOICE + "Account__r.";
+	private static final String SEPA_MANDATE = INVOICE + "SEPA_Mandate__r.";
 	private static final Path LOGO = Path.of("logo.svg");
 	private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 	private static final String AMOUNT_FORMAT = "#,##0.00";
@@ -101,7 +102,7 @@ public class InvoicePdfGenerator {
 	private static void writePdf(List<Map<String, String>> positions, Path outputDirectory) throws Exception {
 		Map<String, String> invoice = positions.get(0);
 		String invoiceNumber = invoice.get(INVOICE + "Name");
-		String customerNumber = invoice.get(ACCOUNT + "Customer_Number__c");
+		String accountNumber = invoice.get(ACCOUNT + "Account_Number__c");
 		String dueDate = date(invoice.get(INVOICE + "Due_Date__c"));
 
 		Path target = outputDirectory.resolve(invoiceNumber + ".pdf");
@@ -138,6 +139,7 @@ public class InvoicePdfGenerator {
 			address.setFixedLeading(13);
 
 			Cell addressCell = new Cell(4, 1);
+			addressCell.setMinHeight(65);
 			addressCell.setPadding(0);
 			addressCell.setBorder(Border.NO_BORDER);
 			addressCell.add(sender);
@@ -151,7 +153,7 @@ public class InvoicePdfGenerator {
 			header.addCell(createCell("Rechnung", TextAlignment.LEFT).setFont(boldFont));
 			header.addCell(createCell(invoiceNumber, TextAlignment.RIGHT));
 			header.addCell(createCell("Kunde", TextAlignment.LEFT).setFont(boldFont));
-			header.addCell(createCell(customerNumber, TextAlignment.RIGHT));
+			header.addCell(createCell(accountNumber, TextAlignment.RIGHT));
 			header.addCell(createCell("Datum", TextAlignment.LEFT).setFont(boldFont));
 			header.addCell(createCell(date(invoice.get(INVOICE + "Invoice_Date__c")), TextAlignment.RIGHT));
 			header.addCell(createCell("Fälligkeitsdatum", TextAlignment.LEFT).setFont(boldFont));
@@ -237,13 +239,23 @@ public class InvoicePdfGenerator {
 			totals.addCell(grossLabel);
 			totals.addCell(grossValue);
 
-			String mandateActive = invoice.get(ACCOUNT + "Mandate_Active__c");
-			String iban = invoice.get(ACCOUNT + "IBAN__c");
+			BigDecimal totalGrossAmount = new BigDecimal(invoice.get(INVOICE + "Total_Gross_Amount__c"));
+			String mandateReference = invoice.get(SEPA_MANDATE + "Name");
+			String iban = invoice.get(SEPA_MANDATE + "IBAN__c");
 			String paymentText;
 
-			if (mandateActive.equals("true")) {
+			if (totalGrossAmount.signum() < 0) {
+				if (!mandateReference.isEmpty()) {
+					paymentText = "Das Guthaben aus dieser Rechnung überweisen wir auf Ihr Konto mit der IBAN "
+							+ iban + ".";
+				} else {
+					paymentText = "Der Betrag wird Ihrem Kundenkonto gutgeschrieben.";
+				}
+			} else if (totalGrossAmount.signum() == 0) {
+				paymentText = "Für diese Rechnung ist keine Zahlung erforderlich.";
+			} else if (!mandateReference.isEmpty()) {
 				paymentText = "Wir ziehen den Rechnungsbetrag am " + dueDate + " von Ihrem Konto mit der IBAN "
-						+ iban + " mit der Mandatsreferenz " + customerNumber
+						+ iban + " mit der Mandatsreferenz " + mandateReference
 						+ " ein. Wir bitten Sie, für ausreichend Deckung auf Ihrem Konto zu sorgen.";
 			} else {
 				paymentText = "Bitte überweisen Sie den Rechnungsbetrag auf unser Konto mit der IBAN "
