@@ -103,6 +103,7 @@ public class InvoicePdfGenerator {
 		Map<String, String> invoice = positions.get(0);
 		String invoiceNumber = invoice.get(INVOICE + "Name");
 		String accountNumber = invoice.get(ACCOUNT + "Account_Number__c");
+		String contractNumber = invoice.get(INVOICE + "Contract__r.Name");
 		String dueDate = date(invoice.get(INVOICE + "Due_Date__c"));
 
 		Path target = outputDirectory.resolve(invoiceNumber + ".pdf");
@@ -138,8 +139,7 @@ public class InvoicePdfGenerator {
 			address.setMargin(0);
 			address.setFixedLeading(13);
 
-			Cell addressCell = new Cell(4, 1);
-			addressCell.setMinHeight(65);
+			Cell addressCell = new Cell(5, 1);
 			addressCell.setPadding(0);
 			addressCell.setBorder(Border.NO_BORDER);
 			addressCell.add(sender);
@@ -154,6 +154,8 @@ public class InvoicePdfGenerator {
 			header.addCell(createCell(invoiceNumber, TextAlignment.RIGHT));
 			header.addCell(createCell("Kunde", TextAlignment.LEFT).setFont(boldFont));
 			header.addCell(createCell(accountNumber, TextAlignment.RIGHT));
+			header.addCell(createCell("Vertrag", TextAlignment.LEFT).setFont(boldFont));
+			header.addCell(createCell(contractNumber, TextAlignment.RIGHT));
 			header.addCell(createCell("Datum", TextAlignment.LEFT).setFont(boldFont));
 			header.addCell(createCell(date(invoice.get(INVOICE + "Invoice_Date__c")), TextAlignment.RIGHT));
 			header.addCell(createCell("Fälligkeitsdatum", TextAlignment.LEFT).setFont(boldFont));
